@@ -221,3 +221,17 @@ def test_loss_breakdown_names_an_empty_file(tmp_path):
     empty.write_text("")
     with pytest.raises(ValueError, match="no logged steps"):
         plot_results.loss_breakdown(empty)
+
+
+def test_command_line_reports_a_prediction_file_of_the_wrong_size(tmp_path, capsys):
+    import shutil
+
+    here = Path(plot_results.__file__).resolve().parent
+    shutil.copy(here / "ur_pred_optimized.txt", tmp_path / "ur_pred_optimized.txt")
+    (tmp_path / "ui_pred_optimized.txt").write_text("0.1\n0.2\n0.3\n")  # a run cut short
+    for extra in ([], ["--no-plot"]):
+        assert plot_results.main(["--dir", str(tmp_path), *extra]) == 1
+        out = capsys.readouterr().out
+        assert "Prediction files unusable: ui_pred_optimized.txt has 3 values" in out
+        assert "Sensor check skipped" not in out
+    assert not (tmp_path / "beam_vibration_field.png").exists()

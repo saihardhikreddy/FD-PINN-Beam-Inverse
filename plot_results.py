@@ -237,10 +237,23 @@ def main(argv=None) -> int:
     data = args.data or next((p for p in (args.dir / "data_inverse.txt", SCRIPT_DIR / "data_inverse.txt")
                               if p.is_file()), None)
 
-    have_fields = all((args.dir / name).is_file() for name in ("ur_pred_optimized.txt", "ui_pred_optimized.txt"))
+    fields = ("ur_pred_optimized.txt", "ui_pred_optimized.txt")
+    missing = not all((args.dir / name).is_file() for name in fields)
+    have_fields = not missing
+    if have_fields:
+        # A prediction file from another grid (or cut short) used to end the plot with a
+        # traceback, and with --no-plot it showed up only as a skipped sensor check while the
+        # run still exited 0. Say what is wrong, skip the plot and the fit, and exit 1.
+        try:
+            for name in fields:
+                load_field(args.dir / name)
+        except ValueError as e:
+            print(f"Prediction files unusable: {e}")
+            have_fields = False
+            args.no_plot = True
     if not args.no_plot:
         visualize_beam_predictions(args.dir, data)
-    elif not have_fields:
+    elif missing:
         print("Prediction files ur_pred_optimized.txt or ui_pred_optimized.txt not found.")
     if have_fields and data is not None:
         try:
