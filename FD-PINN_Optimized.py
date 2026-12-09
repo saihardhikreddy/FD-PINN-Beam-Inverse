@@ -3,6 +3,7 @@ import numpy as np
 import math
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import tensorflow as tf
 
 # Inputs and outputs live next to this script, wherever it is run from.
@@ -127,7 +128,11 @@ losshistory, train_state = model.train(
 # ==========================================
 # 11. SAVE OPTIMIZED RESULTS
 # ==========================================
-dde.saveplot(losshistory, train_state, issave=True, isplot=True, output_dir=str(HERE))
+# Everything is written before the loss plots open: dde.saveplot(isplot=True) ends in
+# plt.show(), which blocks until the windows are closed. It used to come first, so the
+# predictions and the CC line waited on those windows, and a run stopped there (Ctrl+C,
+# a closed terminal) lost them after all the training.
+dde.saveplot(losshistory, train_state, issave=True, isplot=False, output_dir=str(HERE))
 
 # Generate specific outputs for the optimized model
 x_star = np.linspace(0, L, 101)
@@ -142,3 +147,8 @@ np.savetxt(HERE / 'ui_pred_optimized.txt', pred[:, 1])
 cc = float(variable.get_value()[0])
 print(f"Discovered CC = {cc:.6f}, so EI = 1000 + CC = {1000.0 + cc:.6f} (history in variables.dat)")
 print("Optimized Training Complete. Results saved successfully.")
+
+# Loss history and best-state plots last; close the windows to finish.
+dde.utils.plot_loss_history(losshistory)
+dde.utils.plot_best_state(train_state)
+plt.show()
