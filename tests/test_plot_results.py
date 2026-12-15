@@ -235,3 +235,16 @@ def test_command_line_reports_a_prediction_file_of_the_wrong_size(tmp_path, caps
         assert "Prediction files unusable: ui_pred_optimized.txt has 3 values" in out
         assert "Sensor check skipped" not in out
     assert not (tmp_path / "beam_vibration_field.png").exists()
+
+
+def test_nan_predictions_are_rejected(tmp_path, capsys):
+    import shutil
+
+    values = np.ones(plot_results.NF * plot_results.NX)
+    values[[3, 50]] = [np.nan, np.inf]
+    np.savetxt(tmp_path / "ui_pred_optimized.txt", values)
+    with pytest.raises(ValueError, match="2 NaN or infinite values"):
+        plot_results.load_field(tmp_path / "ui_pred_optimized.txt")
+    shutil.copy(plot_results.SCRIPT_DIR / "ur_pred_optimized.txt", tmp_path / "ur_pred_optimized.txt")
+    assert plot_results.main(["--dir", str(tmp_path), "--no-plot"]) == 1
+    assert "did training diverge?" in capsys.readouterr().out

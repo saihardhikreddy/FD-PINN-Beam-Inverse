@@ -31,6 +31,11 @@ def load_field(path: Path, nf: int = NF, nx: int = NX) -> np.ndarray:
     values = np.loadtxt(path).ravel()
     if values.size != nf * nx:
         raise ValueError(f"{path.name} has {values.size} values, expected {nf} x {nx} = {nf * nx}")
+    bad = np.count_nonzero(~np.isfinite(values))
+    if bad:
+        # A run whose loss blew up saves NaN/inf predictions; the plot then came out blank and the
+        # sensor fit printed "RMSE nan" with no hint why.
+        raise ValueError(f"{path.name} has {bad} NaN or infinite values (did training diverge?)")
     return values.reshape(nf, nx)
 
 
