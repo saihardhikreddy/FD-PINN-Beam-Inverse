@@ -248,3 +248,11 @@ def test_nan_predictions_are_rejected(tmp_path, capsys):
     shutil.copy(plot_results.SCRIPT_DIR / "ur_pred_optimized.txt", tmp_path / "ur_pred_optimized.txt")
     assert plot_results.main(["--dir", str(tmp_path), "--no-plot"]) == 1
     assert "did training diverge?" in capsys.readouterr().out
+
+
+def test_sensor_fit_rejects_nan_readings(tmp_path):
+    field = np.zeros((plot_results.NF, plot_results.NX))
+    for bad in ([np.nan, 0.0, 1.0, 1.0], [5.0, np.nan, 1.0, 1.0], [5.0, 0.0, np.inf, 1.0]):
+        np.savetxt(tmp_path / "data.txt", [[5.0, 0.0, 1.0, 1.0], bad])
+        with pytest.raises(ValueError, match="sensor reading 2 has a NaN or infinite value"):
+            plot_results.sensor_fit(tmp_path / "data.txt", field, field)

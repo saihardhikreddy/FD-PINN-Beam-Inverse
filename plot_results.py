@@ -85,6 +85,11 @@ def sensor_fit(data_path: Path, ur: np.ndarray, ui: np.ndarray) -> dict:
     data = np.atleast_2d(np.loadtxt(data_path))
     if data.shape[1] < 4:
         raise ValueError(f"{data_path.name} needs 4 columns (x, f, u_r, u_i), found {data.shape[1]}")
+    bad = np.flatnonzero(~np.isfinite(data[:, :4]).all(axis=1))
+    if bad.size:
+        # A blank cell ("nan") passed both checks below, since every comparison with NaN is
+        # false, and the report then said "RMSE nan" with no hint which reading was at fault.
+        raise ValueError(f"sensor reading {bad[0] + 1} has a NaN or infinite value")
     nf, nx = ur.shape
     outside = data[(data[:, 0] < 0) | (data[:, 0] > L), 0]
     if outside.size:
