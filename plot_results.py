@@ -49,7 +49,8 @@ def loss_breakdown(path: Path) -> dict:
     """Training loss per term at the first and last logged step of DeepXDE's loss.dat.
 
     Each row of loss.dat is: step, the weighted training loss of every term, then the same for
-    the test set. Returns {"steps": (first, last), "terms": {name: (first, last)}, "total": (first, last)}.
+    the test set. Returns {"steps": (first, last), "terms": {name: (first, last)}, "total": (first, last),
+    "diverged": None or (step, [terms])}.
     """
     rows = np.loadtxt(path, ndmin=2)
     n = len(LOSS_TERMS)
@@ -59,10 +60,18 @@ def loss_breakdown(path: Path) -> dict:
     if rows.shape[1] < 1 + n:
         raise ValueError(f"{path.name} has {rows.shape[1] - 1} loss columns, expected at least {n}")
     first, last = rows[0, 1:1 + n], rows[-1, 1:1 + n]
+    # A diverged run logs nan/inf from some step on, and the breakdown then read "nan -> nan" for
+    # every term with no hint when it happened or which term went first.
+    blown = np.flatnonzero(~np.isfinite(rows[:, 1:1 + n]).all(axis=1))
+    diverged = None
+    if blown.size:
+        row = rows[blown[0], 1:1 + n]
+        diverged = (int(rows[blown[0], 0]), [name for name, v in zip(LOSS_TERMS, row) if not np.isfinite(v)])
     return {
         "steps": (int(rows[0, 0]), int(rows[-1, 0])),
         "terms": {name: (float(a), float(b)) for name, a, b in zip(LOSS_TERMS, first, last)},
         "total": (float(first.sum()), float(last.sum())),
+        "diverged": diverged,  # (first step with a NaN/inf term, [those terms]) or None
     }
 
 
@@ -73,6 +82,9 @@ def print_loss_breakdown(path: Path) -> None:
     for name, (a, b) in info["terms"].items():
         print(f"  {name:<20} {a:>12.4g} -> {b:.4g}")
     print(f"  {'total':<20} {info['total'][0]:>12.4g} -> {info['total'][1]:.4g}")
+    if info["diverged"]:
+        step, terms = info["diverged"]
+        print(f"  Training diverged: {', '.join(terms)} became NaN or infinite at step {step}")
 
 
 def sensor_fit(data_path: Path, ur: np.ndarray, ui: np.ndarray) -> dict:

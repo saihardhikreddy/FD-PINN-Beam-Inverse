@@ -256,3 +256,16 @@ def test_sensor_fit_rejects_nan_readings(tmp_path):
         np.savetxt(tmp_path / "data.txt", [[5.0, 0.0, 1.0, 1.0], bad])
         with pytest.raises(ValueError, match="sensor reading 2 has a NaN or infinite value"):
             plot_results.sensor_fit(tmp_path / "data.txt", field, field)
+
+
+def test_loss_breakdown_reports_where_training_diverged(tmp_path, capsys):
+    rows = np.ones((3, 17))
+    rows[:, 0] = [0, 1000, 2000]
+    rows[1, 3] = np.nan            # sensor data (real) blows up at step 1000
+    rows[2, 1:9] = np.inf
+    np.savetxt(tmp_path / "loss.dat", rows)
+    info = plot_results.loss_breakdown(tmp_path / "loss.dat")
+    assert info["diverged"] == (1000, ["sensor data (real)"])
+    plot_results.print_loss_breakdown(tmp_path / "loss.dat")
+    assert "sensor data (real) became NaN or infinite at step 1000" in capsys.readouterr().out
+    assert plot_results.loss_breakdown(plot_results.SCRIPT_DIR / "loss.dat")["diverged"] is None
