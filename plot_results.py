@@ -157,6 +157,17 @@ def print_stiffness(path: Path, window: int = 5) -> None:
     """The discovered stiffness, and how much CC still moved over the last few logged steps
     (a large change means training stopped before the inverse problem settled)."""
     hist = stiffness_history(path)
+    bad = ~np.isfinite(hist[:, 1])
+    if bad.any():
+        # A diverged run logs "nan" (or "inf") from then on; reporting that as the stiffness
+        # hides when it went wrong. Say so, and fall back to the last finite value.
+        first_bad = int(hist[np.argmax(bad), 0])
+        print(f"CC stopped being finite at step {first_bad}: training diverged.")
+        hist = hist[~bad]
+        if not len(hist):
+            print("  No finite CC was logged, so there is no stiffness to report.")
+            return
+        print(f"  Last finite value is shown below (step {int(hist[-1, 0])}).")
     step, cc = hist[-1]
     print(f"Discovered stiffness at step {int(step)}: CC = {cc:.6g}, EI = {EI_BASE:g} + CC = {EI_BASE + cc:.6g}")
     if len(hist) > 1:

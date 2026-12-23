@@ -153,6 +153,23 @@ def test_stiffness_history_reads_deepxde_variable_logs(tmp_path, capsys):
     assert "changed by +0.25 since step 100" in out
 
 
+def test_print_stiffness_flags_a_diverged_run(tmp_path, capsys):
+    from plot_results import print_stiffness
+
+    log = tmp_path / "variables.dat"
+    log.write_text("0 [1.000000e+00]\n100 [2.500000e+00]\n200 [nan]\n300 [nan]\n")
+    print_stiffness(log, window=1)
+    out = capsys.readouterr().out
+    assert "stopped being finite at step 200" in out
+    assert "step 100: CC = 2.5" in out
+    assert "CC = nan" not in out
+
+    log.write_text("0 [nan]\n100 [inf]\n")
+    print_stiffness(log)
+    out = capsys.readouterr().out
+    assert "step 0" in out and "No finite CC" in out
+
+
 def test_stiffness_history_rejects_other_files(tmp_path):
     from plot_results import stiffness_history
 
