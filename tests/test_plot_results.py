@@ -115,6 +115,14 @@ def test_sensor_fit_rejects_positions_off_the_beam(tmp_path):
     assert plot_results.sensor_fit(tmp_path / "data.txt", field, field)["n"] == 2
 
 
+@pytest.mark.parametrize("text", ["", "# x f u_r u_i\n"])
+def test_sensor_fit_says_an_empty_file_has_no_readings(tmp_path, text):
+    (tmp_path / "data.txt").write_text(text)
+    field = np.zeros((plot_results.NF, plot_results.NX))
+    with pytest.raises(ValueError, match="data.txt has no sensor readings"):
+        plot_results.sensor_fit(tmp_path / "data.txt", field, field)
+
+
 def test_readings_at_one_frequency():
     data = np.array([[5, 0.0, 1, 2], [5, 0.0125, 3, 4], [7, 0.0125, 5, 6]])
     assert plot_results.readings_at(data, 0.0125)[:, 0].tolist() == [5, 7]

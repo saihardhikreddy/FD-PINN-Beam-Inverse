@@ -9,6 +9,7 @@ frequencies (0..fmax) and saves it flattened row by row (one row per frequency),
 so the files are reshaped back to (frequency, position) here before plotting.
 """
 
+import warnings
 from pathlib import Path
 
 import matplotlib
@@ -94,7 +95,13 @@ def sensor_fit(data_path: Path, ur: np.ndarray, ui: np.ndarray) -> dict:
     compared with the prediction at the same frequency row, interpolated along the beam.
     Returns the RMSE and the largest error of each component, and the number of readings.
     """
-    data = np.atleast_2d(np.loadtxt(data_path))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)   # numpy's "input contained no data"
+        data = np.atleast_2d(np.loadtxt(data_path))
+    if data.size == 0:
+        # An empty (or comment-only) file used to be reported as "needs 4 columns, found 0",
+        # which sends you looking for a column problem instead of a missing export.
+        raise ValueError(f"{data_path.name} has no sensor readings")
     if data.shape[1] < 4:
         raise ValueError(f"{data_path.name} needs 4 columns (x, f, u_r, u_i), found {data.shape[1]}")
     bad = np.flatnonzero(~np.isfinite(data[:, :4]).all(axis=1))
