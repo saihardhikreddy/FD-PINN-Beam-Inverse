@@ -127,6 +127,10 @@ def sensor_fit(data_path: Path, ur: np.ndarray, ui: np.ndarray) -> dict:
         "n": len(data),
         "rmse": (float(np.sqrt(np.mean(err_r ** 2))), float(np.sqrt(np.mean(err_i ** 2)))),
         "max_error": (float(np.abs(err_r).max()), float(np.abs(err_i).max())),
+        # Where each worst error is, as (x, f): one bad sensor and a field that is off everywhere
+        # give the same RMSE, but only the first points at a single reading to re-check.
+        "worst_at": tuple((float(data[k, 0]), float(data[k, 1]))
+                          for k in (int(np.abs(err_r).argmax()), int(np.abs(err_i).argmax()))),
         "peak_reading": float(np.abs(data[:, 2:4]).max()),
     }
 
@@ -136,8 +140,8 @@ def print_sensor_fit(data_path: Path, output_dir: Path = SCRIPT_DIR) -> None:
     ui = load_field(output_dir / "ui_pred_optimized.txt")
     fit = sensor_fit(data_path, ur, ui)
     print(f"Fit to the {fit['n']} sensor readings (largest reading {fit['peak_reading']:.3g}):")
-    for name, rmse, worst in zip(("u_r", "u_i"), fit["rmse"], fit["max_error"]):
-        print(f"  {name}: RMSE {rmse:.3g}, worst {worst:.3g}")
+    for name, rmse, worst, (wx, wf) in zip(("u_r", "u_i"), fit["rmse"], fit["max_error"], fit["worst_at"]):
+        print(f"  {name}: RMSE {rmse:.3g}, worst {worst:.3g} (x = {wx:g}, f = {wf:g})")
 
 
 EI_BASE = 1000.0  # FD-PINN_Optimized.py solves for CC in EI = 1000 + CC

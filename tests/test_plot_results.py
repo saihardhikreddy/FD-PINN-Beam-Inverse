@@ -98,6 +98,21 @@ def test_sensor_fit_is_zero_for_a_perfect_field(tmp_path):
     assert fit["rmse"] == pytest.approx((0, 0), abs=1e-12)
 
 
+def test_sensor_fit_says_where_the_worst_error_is(tmp_path):
+    x = np.linspace(0, plot_results.L, plot_results.NX)
+    f = np.linspace(0, plot_results.FMAX, plot_results.NF)
+    X, F = np.meshgrid(x, f)
+    ur, ui = np.sin(X) * F, np.cos(X) + F
+    rows = [[p_, f[k], np.sin(p_) * f[k], np.cos(p_) + f[k]] for p_, k in ((2.0, 4), (5.0, 10), (7.0, 20))]
+    rows[1][2] += 0.3    # one bad u_r reading at x = 5
+    rows[2][3] -= 0.1    # one bad u_i reading at x = 7
+    np.savetxt(tmp_path / "data.txt", rows)
+    fit = plot_results.sensor_fit(tmp_path / "data.txt", ur, ui)
+    assert fit["worst_at"][0] == pytest.approx((5.0, f[10]))
+    assert fit["worst_at"][1] == pytest.approx((7.0, f[20]))
+    assert fit["max_error"] == pytest.approx((0.3, 0.1), abs=1e-9)
+
+
 def test_sensor_fit_rejects_off_grid_frequencies(tmp_path):
     np.savetxt(tmp_path / "data.txt", [[5.0, 0.013, 1.0, 1.0]])
     field = np.zeros((plot_results.NF, plot_results.NX))
