@@ -26,6 +26,11 @@ FMAX = 0.5    # highest frequency
 NX = 101      # beam positions
 NF = 41       # frequencies
 
+# How far a sensor frequency may sit from a grid frequency and still count as on it. It was
+# 1e-9, below float32 rounding: a readings file saved in single precision (0.3375 is stored as
+# 0.33750000596...) was refused as off the grid. The grid step is 0.0125, so 1e-6 is still tight.
+FREQ_TOL = 1e-6
+
 
 def load_field(path: Path, nf: int = NF, nx: int = NX) -> np.ndarray:
     """A flattened prediction file as an (nf, nx) array: rows are frequencies."""
@@ -118,7 +123,7 @@ def sensor_fit(data_path: Path, ur: np.ndarray, ui: np.ndarray) -> dict:
     f = np.linspace(0, FMAX, nf)
     rows = np.abs(f[:, None] - data[:, 1]).argmin(axis=0)
     off_grid = np.abs(f[rows] - data[:, 1]).max()
-    if off_grid > 1e-9:
+    if off_grid > FREQ_TOL:
         raise ValueError(f"a sensor frequency is {off_grid:.3g} away from the prediction grid")
     pred_r = np.array([np.interp(xi, x, ur[r]) for xi, r in zip(data[:, 0], rows)])
     pred_i = np.array([np.interp(xi, x, ui[r]) for xi, r in zip(data[:, 0], rows)])
@@ -186,7 +191,7 @@ def print_stiffness(path: Path, window: int = 5) -> None:
         print(f"  CC changed by {cc - earlier[1]:+.3g} since step {int(earlier[0])}")
 
 
-def readings_at(data: np.ndarray, freq: float, tol: float = 1e-9) -> np.ndarray:
+def readings_at(data: np.ndarray, freq: float, tol: float = FREQ_TOL) -> np.ndarray:
     """The sensor rows (x, f, u_r, u_i) taken at one frequency."""
     return data[np.abs(data[:, 1] - freq) <= tol]
 

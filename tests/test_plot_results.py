@@ -120,6 +120,16 @@ def test_sensor_fit_rejects_off_grid_frequencies(tmp_path):
         plot_results.sensor_fit(tmp_path / "data.txt", field, field)
 
 
+def test_sensor_fit_accepts_frequencies_saved_in_single_precision(tmp_path):
+    f = np.linspace(0, plot_results.FMAX, plot_results.NF)
+    rows = np.array([[5.0, fk, 0.0, 0.0] for fk in f], dtype=np.float32).astype(np.float64)
+    assert np.abs(rows[:, 1] - f).max() > 1e-9   # float32 rounding, as an exported file has
+    np.savetxt(tmp_path / "data.txt", rows, fmt="%.10g")
+    field = np.zeros((plot_results.NF, plot_results.NX))
+    assert plot_results.sensor_fit(tmp_path / "data.txt", field, field)["n"] == plot_results.NF
+    assert len(plot_results.readings_at(rows, f[27])) == 1
+
+
 def test_sensor_fit_rejects_positions_off_the_beam(tmp_path):
     field = np.zeros((plot_results.NF, plot_results.NX))
     for x in (-0.5, plot_results.L + 2):
