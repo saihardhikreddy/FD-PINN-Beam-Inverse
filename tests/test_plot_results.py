@@ -148,6 +148,14 @@ def test_sensor_fit_says_an_empty_file_has_no_readings(tmp_path, text):
         plot_results.sensor_fit(tmp_path / "data.txt", field, field)
 
 
+def test_sensor_fit_refuses_a_one_column_file(tmp_path):
+    # Four numbers one per line used to be taken as a single reading (x, f, u_r, u_i).
+    (tmp_path / "data.txt").write_text("5\n0.25\n0\n0\n")
+    field = np.zeros((plot_results.NF, plot_results.NX))
+    with pytest.raises(ValueError, match="needs 4 columns .* found 1"):
+        plot_results.sensor_fit(tmp_path / "data.txt", field, field)
+
+
 def test_readings_at_one_frequency():
     data = np.array([[5, 0.0, 1, 2], [5, 0.0125, 3, 4], [7, 0.0125, 5, 6]])
     assert plot_results.readings_at(data, 0.0125)[:, 0].tolist() == [5, 7]

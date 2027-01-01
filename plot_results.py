@@ -102,7 +102,9 @@ def sensor_fit(data_path: Path, ur: np.ndarray, ui: np.ndarray) -> dict:
     """
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)   # numpy's "input contained no data"
-        data = np.atleast_2d(np.loadtxt(data_path))
+        # ndmin=2, not atleast_2d: a one-column file (four numbers, one per line) came back as a
+        # single row and was read as one reading with four columns instead of refused.
+        data = np.loadtxt(data_path, ndmin=2)
     if data.size == 0:
         # An empty (or comment-only) file used to be reported as "needs 4 columns, found 0",
         # which sends you looking for a column problem instead of a missing export.
